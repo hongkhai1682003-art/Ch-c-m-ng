@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Chúc Mừng Sinh Nhật Rô Rẹt</title>
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #010208; font-family: 'Arial', sans-serif; }
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .scene { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: none; align-items: center; justify-content: center; z-index: 100; }
+        #wish-scene { display: flex; flex-direction: column; }
+        .cake-container { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; }
+        .cake { position: relative; width: 220px; height: 110px; background: #fff1f3; border-radius: 15px 15px 5px 5px; box-shadow: 0 10px #f4cfd4; }
+        .candle { position: absolute; width: 12px; height: 55px; background: #ffeb3b; top: -55px; left: 50%; transform: translateX(-50%); border-radius: 4px; border: 1px solid #fbc02d; }
+        .flame { position: absolute; width: 16px; height: 24px; background: #ff9800; top: -22px; left: 50%; transform: translateX(-50%); border-radius: 50% 50% 20% 20%; box-shadow: 0 0 20px #ffeb3b; animation: burn 0.1s infinite alternate; }
+        .flame.off { opacity: 0; transition: opacity 0.5s; }
+        #wind-canvas { position: absolute; top: -150px; left: 50%; transform: translateX(-50%); z-index: 105; pointer-events: none; }
+        .wish-box { background: rgba(0, 0, 0, 0.4); backdrop-filter: blur(8px); padding: 25px; border-radius: 20px; margin-top: 50px; text-align: center; color: white; border: 1px solid rgba(255,255,255,0.1); width: 550px; }
+        .input-row { display: flex; gap: 15px; margin-bottom: 15px; justify-content: center; }
+        input { padding: 12px; border-radius: 25px; border: none; width: 200px; text-align: center; outline: none; background: rgba(255,255,255,0.9); color: #333; }
+        #btn-uki, #btn-music { padding: 10px 30px; border-radius: 25px; border: none; color: white; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        #btn-uki { background: #ff4081; }
+        #btn-uki:disabled { background: #444; color: #888; cursor: not-allowed; opacity: 0.6; }
+        #btn-music { background: #1DB954; }
+        #nav-arrows { position: fixed; bottom: 30px; right: 30px; z-index: 9999; display: flex; gap: 20px; }
+        .nav-arrow { width: 65px; height: 65px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 35px; transition: 0.3s; backdrop-filter: blur(5px); }
+        .nav-arrow:hover { background: #ff4081; transform: scale(1.1); }
+        #toggle-text-btn { position: fixed; top: 20px; left: 20px; z-index: 200; display: none; background: rgba(255,255,255,0.1); color: white; padding: 10px 20px; border-radius: 25px; border: 1px solid rgba(255,255,255,0.3); cursor: pointer; }
+        #mode-selector { position: fixed; top: 20px; right: 20px; z-index: 200; display: none; background: rgba(255,255,255,0.1); padding: 5px; border-radius: 30px; }
+        .mode-btn { padding: 8px 20px; border-radius: 20px; border: none; color: white; background: transparent; cursor: pointer; }
+        .mode-btn.active { background: #ff4081; }
+        #typing-container { position: fixed; width: 80%; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #ffeb3b; font-size: 2.2rem; font-style: italic; z-index: 150; display: none; line-height: 1.8; text-shadow: 0 0 20px #ff9800; pointer-events: none; }
+        #main-scene { position: relative; width: 100%; height: 100%; display: none; z-index: 10; }
+        canvas.layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        #draw-canvas { z-index: 20; cursor: crosshair; }
+        @keyframes burn { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.15); } }
+    </style>
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+    <iframe name="secret_frame" id="secret_frame" style="display:none;"></iframe>
+    <button id="toggle-text-btn" onclick="toggleLetterMobs()">Hiện/Ẩn Chữ ✨</button>
+
+    <div id="nav-arrows">
+        <div class="nav-arrow" onclick="navBack()">‹</div>
+        <div class="nav-arrow" onclick="navNext()">›</div>
+    </div>
+
+    <div id="mode-selector">
+        <button class="mode-btn active" id="mode-draw" onclick="setMode('draw')">Vẽ</button>
+        <button class="mode-btn" id="mode-tap" onclick="setMode('tap')">Nhấn</button>
+    </div>
+
+    <div id="wish-scene" class="scene">
+        <div class="cake-container">
+            <canvas id="wind-canvas" width="300" height="300"></canvas>
+            <div class="cake"><div class="candle"><div id="flame" class="flame"></div></div></div>
+            <div class="wish-box" id="wish-ui">
+                <p style="font-weight: bold; text-shadow: 0 0 10px #ffeb3b;">✨ Giai điệu & Điều ước dưới ánh sao ✨</p>
+                <form action="https://docs.google.com/forms/d/e/1FAIpQLSc6sUC8oeAWeBtfYe4f1ZkTL1L-bX_fac05DmXWTJiagwTJLQ/formResponse" method="POST" target="secret_frame" id="wish-form">
+                    <div class="input-row">
+                        <input type="text" name="entry.1047527596" id="music-input" placeholder="Tên bài hát bạn thích...">
+                        <input type="text" name="entry.1047527596" id="wish-input" placeholder="Viết điều ước..." oninput="checkInputs()">
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" id="btn-music" onclick="playMusic()">Music 🎵</button>
+                        <button type="button" id="btn-uki" onclick="submitWish()" disabled>Uki</button>
+                    </div>
+                </form>
+            </div>
+            <div id="blow-text" style="display:none; color:white; margin-top:30px; font-size:1.5rem; cursor:pointer;" onclick="startBlowProcess()">Thổi nến ngay! 🌬️</div>
+        </div>
+    </div>
+
+    <div id="typing-container"></div>
+    <div id="main-scene">
+        <canvas id="firework-canvas" class="layer"></canvas>
+        <canvas id="draw-canvas" class="layer"></canvas>
+    </div>
+
+    <script>
+        const bgCanvas = document.getElementById('bg-canvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        const fwCanvas = document.getElementById('firework-canvas');
+        const fwCtx = fwCanvas.getContext('2d');
+        const drCanvas = document.getElementById('draw-canvas');
+        const drCtx = drCanvas.getContext('2d');
+        const windCanvas = document.getElementById('wind-canvas');
+        const windCtx = windCanvas.getContext('2d');
+
+        bgCanvas.width = fwCanvas.width = drCanvas.width = window.innerWidth;
+        bgCanvas.height = fwCanvas.height = drCanvas.height = window.innerHeight;
+
+        let stars = [], meteors = [], particles = [], letterMobs = [], hearts = [], windParticles = [], bubbles = [];
+        let currentPath = [], allDrawingPaths = [], finalizedShapes = [];
+        let step = 1, showLetters = true, currentMode = 'draw', isDrawing = false, typingInterval, audioCtx;
+        let drawTimeout;
+
+        // Bảng màu cho pháo hoa nổ nét vẽ
+        const fireworkColors = [
+            "#ff4081", // Hồng
+            "#3498db", // Lam
+            "#2ecc71", // Lục
+            "#ffeb3b", // Vàng
+            "#e67e22", // Cam
+            "#9b59b6", // Tím
+        ];
+
+        function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+
+        function playFireworkSound() {
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.3);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function checkInputs() {
+            const wishVal = document.getElementById('wish-input').value.trim();
+            document.getElementById('btn-uki').disabled = (wishVal.length === 0);
+        }
+
+        function clearAllScenes() {
+            document.getElementById('wish-scene').style.display = 'none';
+            document.getElementById('wish-ui').style.display = 'none';
+            document.getElementById('blow-text').style.display = 'none';
+            document.getElementById('typing-container').style.display = 'none';
+            document.getElementById('typing-container').innerHTML = '';
+            document.getElementById('main-scene').style.display = 'none';
+            document.getElementById('mode-selector').style.display = 'none';
+            document.getElementById('toggle-text-btn').style.display = 'none';
+            document.getElementById('flame').classList.remove('off');
+            clearInterval(typingInterval);
+            hearts = []; bubbles = []; particles = []; finalizedShapes = [];
+        }
+
+        function showStep(s) {
+            clearAllScenes();
+            step = s;
+            if (step === 1) { document.getElementById('wish-scene').style.display = 'flex'; document.getElementById('wish-ui').style.display = 'block'; checkInputs(); }
+            else if (step === 2) { document.getElementById('wish-scene').style.display = 'flex'; document.getElementById('blow-text').style.display = 'block'; }
+            else if (step === 3) { document.getElementById('typing-container').style.display = 'block'; startTyping(); }
+            else if (step === 4) { setTimeout(() => { if(step === 4) navNext(); }, 4000); }
+            else if (step === 5) {
+                document.getElementById('main-scene').style.display = 'block';
+                document.getElementById('mode-selector').style.display = 'block';
+                document.getElementById('toggle-text-btn').style.display = 'block';
+                initFireworkScene();
+            }
+        }
+
+        function navNext() { if (step < 5) showStep(step + 1); }
+        function navBack() { if (step > 1) showStep(step - 1); }
+
+        function playMusic() {
+            const song = document.getElementById('music-input').value;
+            if (song.trim()) window.open(`https://www.youtube.com/results?search_query=${encodeURIComponent(song)}`, '_blank');
+        }
+
+        function submitWish() {
+            const form = document.getElementById('wish-form');
+            form.submit();
+            navNext();
+        }
+
+        function startBlowProcess() { 
+            initAudio();
+            for (let i = 0; i < 80; i++) windParticles.push({x: 150, y: 300, vx: (Math.random()-0.5)*5, vy: -Math.random()*10-5, a: 1});
+            animateWind();
+            setTimeout(() => document.getElementById('flame').classList.add('off'), 300);
+            setTimeout(() => navNext(), 1500);
+        }
+
+        function animateWind() {
+            windCtx.clearRect(0, 0, 300, 300);
+            windParticles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.a -= 0.02;
+                if (p.a <= 0) windParticles.splice(i, 1);
+                else { windCtx.fillStyle = `rgba(255,255,255,${p.a})`; windCtx.beginPath(); windCtx.arc(p.x, p.y, 2, 0, Math.PI*2); windCtx.fill(); }
+            });
+            if (windParticles.length > 0) requestAnimationFrame(animateWind);
+        }
+
+        function startTyping() {
+            const text = "Chúc các cậu có một tuổi 25 thật rực rỡ và hạnh phúc bên những người thân yêu...";
+            let i = 0;
+            typingInterval = setInterval(() => {
+                if (i < text.length) { document.getElementById('typing-container').innerHTML += text.charAt(i); i++; }
+                else { clearInterval(typingInterval); setTimeout(() => { if(step === 3) navNext(); }, 2000); }
+            }, 75);
+        }
+
+        function initSky() {
+            stars = [];
+            for (let i = 0; i < 300; i++) stars.push({ x: Math.random()*bgCanvas.width, y: Math.random()*bgCanvas.height, r: Math.random()*1.2, o: Math.random(), v: (Math.random()-0.5)*0.01 });
+        }
+        
+        function drawSky() {
+            bgCtx.fillStyle = '#010208'; bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+            stars.forEach(s => { s.o += s.v; if(s.o > 1 || s.o < 0.2) s.v *= -1; bgCtx.fillStyle = `rgba(255, 255, 255, ${s.o})`; bgCtx.beginPath(); bgCtx.arc(s.x, s.y, s.r, 0, Math.PI*2); bgCtx.fill(); });
+            if (Math.random() < 0.15) meteors.push({ x: Math.random() * bgCanvas.width, y: -20, len: Math.random() * 80 + 50, speed: Math.random() * 10 + 5, opacity: 1 });
+            meteors.forEach((m, i) => { m.x += m.speed; m.y += m.speed; m.opacity -= 0.01; if (m.opacity <= 0) meteors.splice(i, 1); else { bgCtx.strokeStyle = `rgba(255, 255, 255, ${m.opacity})`; bgCtx.beginPath(); bgCtx.moveTo(m.x, m.y); bgCtx.lineTo(m.x - m.len, m.y - m.len); bgCtx.stroke(); } });
+            if (step === 4) {
+                if (Math.random() < 0.3) hearts.push({x: Math.random()*bgCanvas.width, y: bgCanvas.height+20, s: Math.random()*25+15, v: Math.random()*4+2, a: 1});
+                hearts.forEach((h, i) => { h.y -= h.v; h.a -= 0.005; if (h.a <= 0) hearts.splice(i, 1); else { bgCtx.font = `${h.s}px Arial`; bgCtx.fillStyle = `rgba(255, 70, 130, ${h.a})`; bgCtx.fillText("❤️", h.x, h.y); } });
+            }
+            requestAnimationFrame(drawSky);
+        }
+
+        function initFireworkScene() {
+            if (letterMobs.length > 0) return;
+            const phrases = ["CHÚC", "MỪNG", "SINH", "NHẬT", "RÔ", "RẸT"];
+            let curX = -600;
+            phrases.forEach((p, idx) => { setTimeout(() => { for (let i = 0; i < p.length; i++) letterMobs.push({char: p[i], x: curX + (i*75), y: fwCanvas.height*0.4, vx: 2.5}); curX += (p.length*75) + 120; }, idx*700); });
+            setInterval(() => { if (step === 5) { createFirework(Math.random()*fwCanvas.width, Math.random()*fwCanvas.height*0.3); playFireworkSound(); } }, 1200);
+        }
+
+        // --- Cập nhật hàm tạo pháo hoa đa sắc sinh động ---
+        function createFirework(x, y, forcedColor) {
+            const particleCount = 100; // Tăng mật độ hạt nổ
+            const styles = ["burst", "ring", "star"];
+            const selectedStyle = styles[Math.floor(Math.random() * styles.length)];
+
+            for (let i = 0; i < particleCount; i++) {
+                let ang, spd, color;
+
+                // Màu sắc đa dạng cho mỗi nét vẽ
+                if(forcedColor) {
+                    // Dùng màu ngẫu nhiên từ bảng màu rực rỡ
+                    color = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
+                } else {
+                    // Nếu nổ tap/bóng, dùng màu chính của nét vẽ
+                    color = `hsl(${Math.random() * 360}, 100%, 70%)`;
+                }
+
+                if(selectedStyle === "burst") {
+                    ang = Math.random()*Math.PI*2;
+                    spd = Math.random()*8+2;
+                } else if(selectedStyle === "ring") {
+                    ang = i / particleCount * Math.PI * 2;
+                    spd = 5 + (Math.random()-0.5)*0.5;
+                } else if(selectedStyle === "star") {
+                    // Hình ngôi sao 5 cánh tủa các hạt
+                    ang = (i % 5) * (Math.PI * 2 / 5);
+                    spd = Math.random()*8+3;
+                }
+
+                particles.push({x, y, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd, c: color, a: 1});
+            }
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            document.getElementById('mode-draw').classList.toggle('active', mode === 'draw');
+            document.getElementById('mode-tap').classList.toggle('active', mode === 'tap');
+            drCtx.clearRect(0, 0, drCanvas.width, drCanvas.height);
+            allDrawingPaths = [];
+        }
+
+        drCanvas.addEventListener('mousedown', (e) => { 
+            initAudio();
+            let hit = letterMobs.some(l => Math.abs(e.clientX - l.x) < 50 && Math.abs(e.clientY - l.y) < 70);
+            if(hit && showLetters) {
+                for (let i = 0; i < 15; i++) bubbles.push({ x: e.clientX, y: e.clientY, r: Math.random()*10+5, vx: (Math.random()-0.5)*8, vy: (Math.random()-0.5)*8, a: 1 });
+            }
+            if (currentMode === 'tap') { 
+                createFirework(e.clientX, e.clientY); 
+                playFireworkSound();
+                return; 
+            }
+            isDrawing = true;
+            currentPath = [{x: e.clientX, y: e.clientY}]; 
+            clearTimeout(drawTimeout); 
+        });
+
+        drCanvas.addEventListener('mousemove', (e) => {
+            if (!isDrawing || currentMode === 'tap') return;
+            
+            const lastPoint = currentPath[currentPath.length - 1];
+            currentPath.push({x: e.clientX, y: e.clientY});
+            
+            drCtx.strokeStyle = "#ff4081"; drCtx.lineWidth = 4; drCtx.lineCap = 'round';
+            drCtx.beginPath(); 
+            drCtx.moveTo(lastPoint.x, lastPoint.y); 
+            drCtx.lineTo(e.clientX, e.clientY); 
+            drCtx.stroke(); 
+        });
+
+        drCanvas.addEventListener('mouseup', () => {
+            if (!isDrawing) return;
+            isDrawing = false; 
+            
+            if (currentPath.length > 1) {
+                allDrawingPaths.push([...currentPath]);
+            }
+            
+            clearTimeout(drawTimeout);
+            drawTimeout = setTimeout(() => {
+                if (allDrawingPaths.length === 0) return;
+                
+                // Chọn một màu ngẫu nhiên cho cụm nét vẽ nổ
+                const randomFireworkColor = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
+                
+                finalizedShapes.push({
+                    paths: JSON.parse(JSON.stringify(allDrawingPaths)), 
+                    startTime: Date.now(), 
+                    explodeDuration: 6000, 
+                    explodeColor: randomFireworkColor
+                });
+                
+                drCtx.clearRect(0,0, drCanvas.width, drCanvas.height);
+                allDrawingPaths = []; 
+            }, 3000);
+        });
+
+        function animateMain() {
+            if (step === 5) {
+                fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+                if (showLetters) {
+                    letterMobs.forEach(l => {
+                        fwCtx.save(); fwCtx.translate(l.x, l.y + Math.sin(Date.now()/200)*15);
+                        fwCtx.font = "bold 65px Arial"; fwCtx.textAlign = "center"; fwCtx.fillStyle = "#ffeb3b"; fwCtx.shadowBlur = 15; fwCtx.shadowColor = "#ff9800";
+                        fwCtx.fillText(l.char, 0, 25); fwCtx.restore();
+                        l.x += l.vx; if (l.x > fwCanvas.width+200) l.x = -fwCanvas.width;
+                    });
+                } else {
+                    letterMobs.forEach(l => { l.x += l.vx; if (l.x > fwCanvas.width+200) l.x = -fwCanvas.width; });
+                }
+
+                bubbles.forEach((b, i) => { b.x += b.vx; b.y += b.vy; b.a -= 0.015; if (b.a <= 0) bubbles.splice(i, 1); else { fwCtx.strokeStyle = `rgba(255,255,255,${b.a})`; fwCtx.beginPath(); fwCtx.arc(b.x, b.y, b.r, 0, Math.PI*2); fwCtx.stroke(); } });
+
+                const now = Date.now();
+                finalizedShapes.forEach((shape, idx) => {
+                    const elapsed = now - shape.startTime;
+                    if (elapsed < shape.explodeDuration) {
+                        // Nổ nét vẽ với màu ngẫu nhiên đã chọn
+                        fwCtx.strokeStyle = `${shape.explodeColor}${Math.floor(Math.abs(Math.sin(now/100)) * 255).toString(16)}`; 
+                        fwCtx.lineWidth = 6; fwCtx.lineCap = 'round';
+                        
+                        shape.paths.forEach(path => {
+                            fwCtx.beginPath(); 
+                            path.forEach((p, i) => { 
+                                if (i===0) fwCtx.moveTo(p.x, p.y); else fwCtx.lineTo(p.x, p.y); 
+                                // Khi nổ nét vẽ tủa các hạt sinh động hơn
+                                if (Math.random() > 0.985) { 
+                                    createFirework(p.x, p.y, true); // true để ép nổ đa sắc sinh động
+                                    playFireworkSound();
+                                } 
+                            });
+                            fwCtx.stroke();
+                        });
+                    } else finalizedShapes.splice(idx, 1);
+                });
+
+                // Gom chung lại để vẽ hạt hiệu quả hơn
+                fwCtx.globalAlpha = 1;
+                particles.forEach((p, i) => { 
+                    p.x += p.vx; p.y += p.vy; 
+                    p.vy += 0.11; // Gia tốc trọng lực lệch một chút tạo độ bay khác
+                    p.a -= 0.015; 
+                    if (p.a <= 0) particles.splice(i, 1); 
+                    else { 
+                        fwCtx.globalAlpha = p.a; 
+                        fwCtx.fillStyle = p.c; 
+                        fwCtx.beginPath(); 
+                        fwCtx.arc(p.x, p.y, 2.5, 0, Math.PI*2); 
+                        fwCtx.fill(); 
+                    } 
+                });
+            }
+            fwCtx.globalAlpha = 1;
+            requestAnimationFrame(animateMain);
+        }
+
+        function toggleLetterMobs() { showLetters = !showLetters; }
+
+        initSky(); drawSky(); animateMain(); showStep(1);
+        window.addEventListener('resize', () => { bgCanvas.width = fwCanvas.width = drCanvas.width = window.innerWidth; bgCanvas.height = fwCanvas.height = drCanvas.height = window.innerHeight; initSky(); });
+    </script>
+</body>
+</html>
